@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+*.local
+coverage
+.pglite
+playwright-report
+test-results
+*.tsbuildinfo
