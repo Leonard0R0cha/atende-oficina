@@ -1,6 +1,6 @@
 import { Injectable, type MessageEvent } from '@nestjs/common';
 import { filter, map, Observable, Subject } from 'rxjs';
-import type { Conversa, Mensagem } from '../db/schema';
+import type { Conversa, Mensagem } from '../database/schema';
 
 export type Evento =
   | { tipo: 'mensagem'; oficinaId: string; conversaId: string; telefone: string; mensagem: Mensagem }

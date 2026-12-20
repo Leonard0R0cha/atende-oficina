@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Painel } from './components/Painel';
-import { ResumoOficina } from './components/ResumoOficina';
-import { Simulador } from './components/Simulador';
-import { api, chaves } from './lib/api';
-import { useEventosOficina } from './lib/eventos';
+import { Painel } from './features/painel/Painel';
+import { ResumoOficina } from './features/oficina/ResumoOficina';
+import { Simulador } from './features/simulador/Simulador';
+import { chaves } from './api/chaves';
+import { api } from './api/cliente';
+import { useEventosOficina } from './api/eventos';
 
 const REPO = import.meta.env.VITE_REPO_URL as string | undefined;
 

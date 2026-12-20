@@ -10,8 +10,7 @@
     "test:cov": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --coverage",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test",
-    "db:generate": "drizzle-kit generate",
-    "db:seed": "node dist/db/seed-cli.js"
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

@@ -1,16 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { AgendaService } from '../src/agenda/agenda.service';
 import { AppModule } from '../src/app.module';
-import { ASSISTENTE, type Assistente, type ContextoAtendimento } from '../src/assistente/assistente';
-import { AtendimentoService, RELOGIO } from '../src/assistente/atendimento.service';
-import { SimuladoAssistente } from '../src/assistente/simulado.assistente';
+import { ASSISTENTE, type Assistente, type ContextoAtendimento } from '../src/atendimento/assistente/assistente';
+import { AtendimentoService, RELOGIO } from '../src/atendimento/atendimento.service';
+import { SimuladoAssistente } from '../src/atendimento/assistente/simulado.assistente';
 import { configurarApp } from '../src/configurar-app';
 import { ConversasService } from '../src/conversas/conversas.service';
-import { CONEXAO_DB, type ConexaoDb } from '../src/db/database';
-import { oficinas } from '../src/db/schema';
+import { CONEXAO_DB, type ConexaoDb } from '../src/database/database';
+import { oficinas } from '../src/database/schema';
 import { FILA, type FilaAtendimento } from '../src/fila/fila';
-import { OficinaService } from '../src/oficina/oficina.service';
+import { OficinasService } from '../src/oficinas/oficinas.service';
 import { bancoDeTeste } from './banco-teste';
 
 const AGORA = new Date('2026-12-21T09:30:00-03:00');
@@ -92,6 +93,28 @@ describe('Atendimento com o assistente simulado (e2e)', () => {
       expect.objectContaining({ cliente: 'Bruno Costa', servico: 'Troca de óleo e filtro', inicio: '2026-12-21T14:00:00.000Z' }),
     ]);
   });
+
+  it('se o horário mostrado é ocupado antes da escolha, avisa e não agenda outro no lugar', async () => {
+    const tel = '5511922223333';
+    for (const texto of ['quero agendar', '1']) {
+      await enviar(app, tel, texto).expect(202);
+      await fila.ocioso();
+    }
+    // Outro cliente pega o primeiro horário da lista enquanto este ainda decide.
+    const agenda = app.get(AgendaService);
+    const oficina = await app.get(OficinasService).porSlug('demo');
+    const [primeiro] = await agenda.horariosDisponiveis(oficina, { agora: AGORA, limite: 1 });
+    const [servico] = await agenda.listarServicos(oficina.id);
+    await agenda.agendar({ oficina, telefone: '5535999990003', servicoId: servico!.id, inicio: primeiro!, agora: AGORA });
+
+    const { body } = await enviar(app, tel, '1').expect(202);
+    await fila.ocioso();
+
+    const mensagens = await request(app.getHttpServer()).get(`/api/oficinas/demo/conversas/${body.conversaId}/mensagens`);
+    expect(mensagens.body.at(-1).texto).toContain('Esse horário acabou de ser ocupado.');
+    const agendamentos = await request(app.getHttpServer()).get('/api/oficinas/demo/agendamentos');
+    expect(agendamentos.body.map((a: { telefone: string }) => a.telefone)).not.toContain(tel);
+  });
 });
 
 describe('Orquestração do atendimento (e2e)', () => {
@@ -136,7 +159,7 @@ describe('Orquestração do atendimento (e2e)', () => {
   });
 
   it('com várias mensagens seguidas, responde uma vez só, já vendo todas', async () => {
-    const oficina = await app.get(OficinaService).porSlug('demo');
+    const oficina = await app.get(OficinasService).porSlug('demo');
     const conversas = app.get(ConversasService);
     const tarefas = [];
     for (const texto of ['oi', 'tudo bem?', 'queria saber do meu carro']) {
@@ -148,6 +171,14 @@ describe('Orquestração do atendimento (e2e)', () => {
 
     expect(assistente.chamadas).toHaveLength(1);
     expect(assistente.chamadas[0]!.historico.map((m) => m.texto)).toEqual(['oi', 'tudo bem?', 'queria saber do meu carro']);
+  });
+
+  it('se a fila entrega a mesma tarefa de novo, não responde duas vezes', async () => {
+    const { body } = await enviar(app, '5511977770000', 'oi').expect(202);
+    await fila.ocioso();
+    await app.get(AtendimentoService).processar(body); // reentrega da mesma tarefa
+    expect(assistente.chamadas).toHaveLength(1);
+    expect((await mensagensDa(body.conversaId)).filter((m) => m.autor === 'assistente')).toHaveLength(1);
   });
 
   it('se a IA falha, o cliente recebe aviso e a conversa vai para um humano', async () => {

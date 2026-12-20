@@ -1,5 +1,5 @@
-import { abrirBanco, type ConexaoDb } from '../src/db/database';
-import { semearDemo } from '../src/db/seed';
+import { abrirBanco, type ConexaoDb } from '../src/database/database';
+import { semearDemo } from '../src/database/seed';
 
 /** Banco PGlite em memória, migrado e com os dados de demonstração. */
 export async function bancoDeTeste(agora = new Date()): Promise<ConexaoDb> {

@@ -1,13 +1,13 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { DB, type Db } from '../db/database';
+import { DB, type Db } from '../database/database';
 import {
   conversas,
   mensagens,
   type AutorMensagem,
   type Conversa,
   type Mensagem,
-} from '../db/schema';
+} from '../database/schema';
 import { EventosService } from './eventos.service';
 
 @Injectable()
@@ -46,23 +46,21 @@ export class ConversasService {
   }
 
   async adicionar(conversa: Conversa, autor: AutorMensagem, texto: string): Promise<Mensagem> {
-    const [mensagem] = await this.db
-      .insert(mensagens)
-      .values({ conversaId: conversa.id, autor, texto })
-      .returning();
-    await this.db
-      .update(conversas)
-      .set({ atualizadaEm: sql`now()` })
-      .where(eq(conversas.id, conversa.id));
+    const mensagem = await this.db.transaction(async (tx) => {
+      const [nova] = await tx.insert(mensagens).values({ conversaId: conversa.id, autor, texto }).returning();
+      await tx.update(conversas).set({ atualizadaEm: sql`now()` }).where(eq(conversas.id, conversa.id));
+      return nova!;
+    });
 
+    // Só avisa o painel depois do commit.
     this.eventos.emitir({
       tipo: 'mensagem',
       oficinaId: conversa.oficinaId,
       conversaId: conversa.id,
       telefone: conversa.telefone,
-      mensagem: mensagem!,
+      mensagem,
     });
-    return mensagem!;
+    return mensagem;
   }
 
   async porId(oficinaId: string, conversaId: string): Promise<Conversa> {
@@ -75,9 +73,7 @@ export class ConversasService {
 
   /** Uso interno do worker, que recebe só o id da conversa pela fila. */
   async porIdSemTenant(conversaId: string): Promise<Conversa> {
-    const conversa = await this.db.query.conversas.findFirst({
-      where: eq(conversas.id, conversaId),
-    });
+    const conversa = await this.db.query.conversas.findFirst({ where: eq(conversas.id, conversaId) });
     if (!conversa) throw new NotFoundException('Conversa não encontrada');
     return conversa;
   }
@@ -92,14 +88,8 @@ export class ConversasService {
     return recentes.reverse();
   }
 
-  async ultimaDoCliente(conversaId: string): Promise<Mensagem | undefined> {
-    return this.db.query.mensagens.findFirst({
-      where: and(eq(mensagens.conversaId, conversaId), eq(mensagens.autor, 'cliente')),
-      orderBy: [desc(mensagens.criadaEm), desc(mensagens.id)],
-    });
-  }
-
   async listar(oficinaId: string) {
+    // Última mensagem de cada conversa, só das conversas desta oficina.
     const ultima = this.db
       .selectDistinctOn([mensagens.conversaId], {
         conversaId: mensagens.conversaId,
@@ -108,6 +98,8 @@ export class ConversasService {
         criadaEm: mensagens.criadaEm,
       })
       .from(mensagens)
+      .innerJoin(conversas, eq(conversas.id, mensagens.conversaId))
+      .where(eq(conversas.oficinaId, oficinaId))
       .orderBy(mensagens.conversaId, desc(mensagens.criadaEm))
       .as('ultima');
 
@@ -129,11 +121,7 @@ export class ConversasService {
     }));
   }
 
-  async definirModo(
-    conversa: Conversa,
-    modo: Conversa['modo'],
-    motivo?: string,
-  ): Promise<Conversa> {
+  async definirModo(conversa: Conversa, modo: Conversa['modo'], motivo?: string): Promise<Conversa> {
     const [atualizada] = await this.db
       .update(conversas)
       .set({ modo, motivoTransferencia: modo === 'humano' ? (motivo ?? null) : null })

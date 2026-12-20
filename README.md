@@ -15,11 +15,11 @@ Desenvolvo e mantenho um SaaS de gestão para oficinas mecânicas, em produção
 ## O que tem aqui
 
 - **IA com ferramentas.** O modelo (Claude, da Anthropic) não recebe o banco inteiro no prompt. Ele chama ferramentas tipadas: `consultar_ordens_de_servico`, `listar_servicos`, `horarios_disponiveis`, `agendar_servico` e `transferir_para_atendente`. O telefone do cliente vem da conversa, nunca do modelo, então um cliente não consegue ver a OS de outro.
-- **Fila entre o webhook e a IA.** O webhook grava a mensagem, enfileira e responde `202` em milissegundos. Um worker gera a resposta. Em produção a fila é BullMQ sobre Redis, com retry e backoff exponencial. Se o cliente manda três mensagens seguidas, o assistente responde uma vez só, já vendo as três.
+- **Fila entre o webhook e a IA.** O webhook grava a mensagem, enfileira e responde `202` sem esperar a IA. Um worker gera a resposta. Em produção a fila é BullMQ sobre Redis, com retry e backoff exponencial. Se o cliente manda três mensagens seguidas, o assistente responde uma vez só, já vendo as três.
 - **Atendente no meio.** O painel mostra as conversas em tempo real (Server-Sent Events). O atendente pode assumir uma conversa e devolvê-la ao assistente depois. Se ele responde direto, o assistente sai da conversa sozinho.
 - **Falha sem silêncio.** Se a API da IA cai ou o modelo recusa a pergunta, o cliente recebe um aviso e a conversa vai para um humano, com o motivo registrado.
 - **Multi-tenant.** Toda consulta filtra pela oficina. Há teste garantindo que uma oficina não lê conversa de outra.
-- **Roda sem chave de API.** Sem `ANTHROPIC_API_KEY`, entra um assistente simulado, que entende algumas intenções por palavra-chave e faz o agendamento por menus numerados. Ele usa as mesmas ferramentas da IA, então a demo e os testes passam pelas mesmas regras de negócio.
+- **Roda sem chave de API.** Sem `ANTHROPIC_API_KEY`, entra um assistente simulado, que entende algumas intenções por palavra-chave e faz o agendamento por menus numerados. Ele chama os mesmos serviços de agenda e clientes que as ferramentas da IA, então a demo e os testes passam pelas mesmas regras de negócio.
 
 ## Arquitetura
 
@@ -110,6 +110,8 @@ A CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda quatro jobs: li
 | `POST` | `/api/oficinas/:oficina/conversas/:id/devolver` | Volta para o assistente |
 | `POST` | `/api/oficinas/:oficina/conversas/:id/mensagens` | Atendente responde |
 | `GET` | `/api/oficinas/:oficina/ordens` | Ordens de serviço |
+| `GET` | `/api/oficinas/:oficina` | Dados da oficina e assistente em uso |
+| `GET` | `/api/oficinas/:oficina/servicos` | Catálogo de serviços |
 | `GET` | `/api/oficinas/:oficina/agendamentos` | Próximos agendamentos |
 | `GET` | `/api/oficinas/:oficina/eventos` | Eventos em tempo real (SSE) |
 | `GET` | `/api/saude` | Health check: banco, fila e assistente em uso |
@@ -120,17 +122,26 @@ A CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda quatro jobs: li
 apps/
   api/
     src/
-      assistente/   Claude, assistente simulado, ferramentas e o worker de atendimento
-      conversas/    conversas, mensagens e eventos em tempo real
-      oficina/      ordens de serviço, catálogo, agenda e regras de horário
-      fila/         fila em memória e BullMQ
-      db/           schema Drizzle, conexão (Postgres ou PGlite) e dados de demo
-      http/         controllers
-    drizzle/        migrações SQL
-    test/           testes e2e da API
+      atendimento/    worker que responde o cliente; assistente Claude, simulado e ferramentas
+      conversas/      conversas, mensagens, painel do atendente e eventos SSE
+      whatsapp/       webhook de entrada e normalização de telefone
+      agenda/         catálogo de serviços, grade de horários e agendamentos
+      ordens/         ordens de serviço
+      clientes/       clientes por telefone
+      oficinas/       oficina (tenant) e o pipe que resolve :oficina
+      saude/          health check
+      fila/           fila em memória e BullMQ
+      database/       schema Drizzle, conexão (Postgres ou PGlite) e dados de demo
+      config/         variáveis de ambiente validadas com Zod
+      comum/          fuso horário e dinheiro
+    drizzle/          migrações SQL
+    test/             testes e2e da API
   web/
-    src/components/ simulador de WhatsApp, painel e resumo da oficina
-    e2e/            teste Playwright
+    src/
+      api/            cliente HTTP, tipos, chaves de cache e eventos SSE
+      features/       simulador de WhatsApp, painel do atendente, resumo da oficina
+      compartilhado/  componentes e formatação usados por mais de uma tela
+    e2e/              teste Playwright
 ```
 
 ## O que falta para produção
