@@ -1,11 +1,11 @@
 import type { Mensagem } from '../api/tipos';
 import { formatarHora } from './formato';
 
-const ROTULO: Record<Mensagem['autor'], string | null> = {
+const ROTULO: Record<Mensagem['autor'], { texto: string; cor: string } | null> = {
   cliente: null,
-  assistente: 'Assistente',
-  atendente: 'Atendente',
-  sistema: 'Sistema',
+  assistente: { texto: 'Assistente', cor: 'bg-marca-100 text-marca-800' },
+  atendente: { texto: 'Atendente', cor: 'bg-amber-100 text-amber-800' },
+  sistema: { texto: 'Sistema', cor: 'bg-stone-200 text-stone-700' },
 };
 
 /**
@@ -15,24 +15,15 @@ const ROTULO: Record<Mensagem['autor'], string | null> = {
 export function Bolha({ mensagem, minhas, tema }: { mensagem: Mensagem; minhas: Mensagem['autor'][]; tema: 'whatsapp' | 'painel' }) {
   const direita = minhas.includes(mensagem.autor);
   const rotulo = ROTULO[mensagem.autor];
-  const cor =
-    tema === 'whatsapp'
-      ? direita
-        ? 'bg-[#d9fdd3]'
-        : 'bg-white'
-      : direita
-        ? mensagem.autor === 'atendente'
-          ? 'bg-amber-50 ring-1 ring-amber-200'
-          : 'bg-teal-50 ring-1 ring-teal-100'
-        : 'bg-white ring-1 ring-stone-200';
+  const mostrarRotulo = rotulo && (tema === 'painel' || mensagem.autor === 'atendente');
+  const cor = direita ? (mensagem.autor === 'atendente' && tema === 'painel' ? 'bg-amber-50' : 'bg-zap') : 'bg-white';
+  const tamanho = tema === 'painel' ? 'max-w-[75%] px-3.5 py-2 text-[15px]' : 'max-w-[85%] px-3 py-1.5 text-sm';
 
   return (
     <div className={`flex ${direita ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[85%] rounded-lg px-3 py-1.5 text-sm shadow-sm ${cor}`}>
-        {rotulo && (tema === 'painel' || mensagem.autor === 'atendente') && (
-          <p className={`text-[11px] font-semibold ${mensagem.autor === 'atendente' ? 'text-amber-700' : 'text-teal-700'}`}>{rotulo}</p>
-        )}
-        <p className="whitespace-pre-wrap break-words">{mensagem.texto}</p>
+      <div className={`rounded-xl shadow-sm ${tamanho} ${cor} ${direita ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}>
+        {mostrarRotulo && <span className={`mb-1 inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${rotulo.cor}`}>{rotulo.texto}</span>}
+        <p className="whitespace-pre-wrap break-words leading-snug">{mensagem.texto}</p>
         <p className="mt-0.5 text-right text-[10px] text-stone-500">{formatarHora(mensagem.criadaEm)}</p>
       </div>
     </div>

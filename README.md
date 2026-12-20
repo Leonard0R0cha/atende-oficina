@@ -140,6 +140,7 @@ apps/
     src/
       api/            cliente HTTP, tipos, chaves de cache e eventos SSE
       features/       simulador de WhatsApp, painel do atendente, resumo da oficina
+      layout/         cabeçalho, passos da demo e rodapé
       compartilhado/  componentes e formatação usados por mais de uma tela
     e2e/              teste Playwright
 ```

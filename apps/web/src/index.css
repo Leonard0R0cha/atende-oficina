@@ -2,4 +2,15 @@
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-marca-50: #eaf6f1;
+  --color-marca-100: #cdeadf;
+  --color-marca-200: #9fd5c1;
+  --color-marca-500: #1f9d7a;
+  --color-marca-600: #128a6a;
+  --color-marca-700: #0e6f56;
+  --color-marca-800: #0b5845;
+  --color-marca-900: #083f33;
+  --color-zap: #d9fdd3;
+  --color-fundo-chat: #f4efe8;
 }

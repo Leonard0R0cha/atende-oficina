@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('cliente pergunta preço, agenda pelo WhatsApp e o atendente assume', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Tempo real')).toBeVisible();
+  await expect(page.getByText('Conectado ao vivo')).toBeVisible();
 
   const celular = page.getByTestId('mensagens-cliente');
   const painel = page.getByLabel('Painel da oficina');
@@ -23,7 +23,9 @@ test('cliente pergunta preço, agenda pelo WhatsApp e o atendente assume', async
     await campo.press('Enter');
     await expect(celular).toContainText(esperado);
   }
-  await expect(page.getByRole('list', { name: 'Agendamentos' })).toContainText('Troca de óleo e filtro · João Silva');
+  const agenda = page.getByRole('list', { name: 'Agendamentos' });
+  await expect(agenda).toContainText('João Silva');
+  await expect(agenda).toContainText('Troca de óleo e filtro');
 
   // Atendente assume e responde; a resposta chega no celular
   await painel.getByRole('button', { name: 'Assumir conversa' }).click();
