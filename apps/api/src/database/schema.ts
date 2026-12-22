@@ -2,6 +2,7 @@ import { relations } from 'drizzle-orm';
 import {
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -154,6 +155,54 @@ export const mensagens = pgTable(
   (t) => [index('mensagens_conversa_criada').on(t.conversaId, t.criadaEm)],
 );
 
+// Estoque de peças da oficina. "aplicacao" lista os carros compatíveis, em texto livre.
+export const pecas = pgTable(
+  'pecas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    oficinaId: uuid('oficina_id')
+      .notNull()
+      .references(() => oficinas.id, { onDelete: 'cascade' }),
+    codigo: text('codigo').notNull(),
+    descricao: text('descricao').notNull(),
+    marca: text('marca').notNull(),
+    aplicacao: text('aplicacao').notNull(),
+    quantidade: integer('quantidade').notNull(),
+    precoCentavos: integer('preco_centavos').notNull(),
+    localizacao: text('localizacao').notNull(),
+  },
+  (t) => [uniqueIndex('pecas_oficina_codigo').on(t.oficinaId, t.codigo)],
+);
+
+/** Item já resolvido com o preço do banco no momento do orçamento. */
+export interface ItemOrcamento {
+  tipo: 'peca' | 'servico';
+  id: string;
+  descricao: string;
+  quantidade: number;
+  precoUnitarioCentavos: number;
+}
+
+// Orçamento enviado ao cliente. Guarda os itens com o preço da época,
+// para que uma mudança de preço depois não altere o que o cliente aprovou.
+export const orcamentos = pgTable(
+  'orcamentos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    oficinaId: uuid('oficina_id')
+      .notNull()
+      .references(() => oficinas.id, { onDelete: 'cascade' }),
+    ordemId: uuid('ordem_id')
+      .notNull()
+      .references(() => ordensServico.id, { onDelete: 'cascade' }),
+    itens: jsonb('itens').$type<ItemOrcamento[]>().notNull(),
+    totalCentavos: integer('total_centavos').notNull(),
+    observacao: text('observacao'),
+    enviadoEm: timestamp('enviado_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('orcamentos_ordem').on(t.ordemId)],
+);
+
 export const clientesRelations = relations(clientes, ({ many }) => ({
   veiculos: many(veiculos),
 }));
@@ -174,6 +223,8 @@ export const ordensRelations = relations(ordensServico, ({ one }) => ({
 }));
 
 export type Oficina = typeof oficinas.$inferSelect;
+export type Peca = typeof pecas.$inferSelect;
+export type Orcamento = typeof orcamentos.$inferSelect;
 export type Conversa = typeof conversas.$inferSelect;
 export type Mensagem = typeof mensagens.$inferSelect;
 export type AutorMensagem = (typeof autorMensagem.enumValues)[number];

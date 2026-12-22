@@ -1,20 +1,15 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AgendaService } from '../src/agenda/agenda.service';
-import { AppModule } from '../src/app.module';
 import { ASSISTENTE, type Assistente, type ContextoAtendimento } from '../src/atendimento/assistente/assistente';
-import { AtendimentoService, RELOGIO } from '../src/atendimento/atendimento.service';
+import { AtendimentoService } from '../src/atendimento/atendimento.service';
 import { SimuladoAssistente } from '../src/atendimento/assistente/simulado.assistente';
-import { configurarApp } from '../src/configurar-app';
 import { ConversasService } from '../src/conversas/conversas.service';
-import { CONEXAO_DB, type ConexaoDb } from '../src/database/database';
+import type { ConexaoDb } from '../src/database/database';
 import { oficinas } from '../src/database/schema';
-import { FILA, type FilaAtendimento } from '../src/fila/fila';
+import type { FilaAtendimento } from '../src/fila/fila';
 import { OficinasService } from '../src/oficinas/oficinas.service';
-import { bancoDeTeste } from './banco-teste';
-
-const AGORA = new Date('2026-12-21T09:30:00-03:00');
+import { AGORA, montarApp } from './app-teste';
 
 /** Assistente controlado pelo teste: decide o que responder a cada chamada. */
 class AssistenteFalso implements Assistente {
@@ -27,22 +22,6 @@ class AssistenteFalso implements Assistente {
     this.chamadas.push(ctx);
     return { ferramentasUsadas: [], ...(await this.comportamento(ctx)) };
   }
-}
-
-async function montarApp(assistente?: Assistente) {
-  const conexao = await bancoDeTeste(AGORA);
-  const builder = Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(CONEXAO_DB)
-    .useValue(conexao)
-    .overrideProvider(RELOGIO)
-    .useValue(() => AGORA);
-  if (assistente) builder.overrideProvider(ASSISTENTE).useValue(assistente);
-
-  const modulo = await builder.compile();
-  const app = modulo.createNestApplication();
-  configurarApp(app, { CORS_ORIGIN: '*' });
-  await app.init();
-  return { app, conexao, fila: app.get<FilaAtendimento>(FILA) };
 }
 
 const enviar = (app: INestApplication, telefone: string, texto: string) =>

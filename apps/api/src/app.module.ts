@@ -6,7 +6,11 @@ import { ConfigModule } from './config/config.module';
 import { ENV, type Env } from './config/env';
 import { ConversasModule } from './conversas/conversas.module';
 import { DatabaseModule } from './database/database.module';
+import { EstoqueModule } from './estoque/estoque.module';
 import { FilaModule } from './fila/fila.module';
+import { IaModule } from './ia/ia.module';
+import { CopilotoModule } from './copiloto/copiloto.module';
+import { OrcamentosModule } from './orcamentos/orcamentos.module';
 import { OficinasModule } from './oficinas/oficinas.module';
 import { OrdensModule } from './ordens/ordens.module';
 import { SaudeModule } from './saude/saude.module';
@@ -18,6 +22,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     ConfigModule,
     DatabaseModule,
     FilaModule,
+    IaModule,
     LoggerModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({
@@ -37,6 +42,9 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     ConversasModule,
     AtendimentoModule,
     WhatsappModule,
+    EstoqueModule,
+    OrcamentosModule,
+    CopilotoModule,
     SaudeModule,
   ],
 })

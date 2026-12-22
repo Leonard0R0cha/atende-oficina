@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { chaves } from './api/chaves';
 import { api } from './api/cliente';
 import { useEventosOficina } from './api/eventos';
+import { Copiloto } from './features/copiloto/Copiloto';
 import { ResumoOficina } from './features/oficina/ResumoOficina';
 import { Painel } from './features/painel/Painel';
 import { Simulador } from './features/simulador/Simulador';
@@ -38,6 +39,7 @@ export function App() {
       </div>
 
       <Rodape repo={REPO} />
+      <Copiloto oficina={oficina.data} aoEnviarOrcamento={setSelecionada} />
     </div>
   );
 }

@@ -46,3 +46,45 @@ export interface Agendamento {
   telefone: string;
   servico: string;
 }
+
+/** Assistente interno da equipe. */
+export interface MensagemCopiloto {
+  papel: 'equipe' | 'assistente';
+  texto: string;
+}
+
+export interface ItemRascunho {
+  tipo: 'peca' | 'servico';
+  id: string;
+  descricao: string;
+  quantidade: number;
+  precoUnitarioCentavos: number;
+  subtotalCentavos: number;
+  emEstoque?: number;
+}
+
+export interface Rascunho {
+  ordem: { id: string; numero: number; cliente: string; veiculo: string; placa: string } | null;
+  itens: ItemRascunho[];
+  totalCentavos: number;
+  avisos: string[];
+}
+
+export interface RespostaCopiloto {
+  texto: string;
+  rascunho: Rascunho | null;
+  ferramentasUsadas: string[];
+}
+
+export interface ItemPedido {
+  tipo: 'peca' | 'servico';
+  id: string;
+  quantidade: number;
+}
+
+export interface OrcamentoEnviado {
+  orcamento: { id: string; totalCentavos: number };
+  conversaId: string;
+  mensagem: Mensagem;
+  avisos: string[];
+}

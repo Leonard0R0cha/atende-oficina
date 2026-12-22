@@ -1,8 +1,8 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod';
+import type Anthropic from '@anthropic-ai/sdk';
 import { Logger } from '@nestjs/common';
 import type { Mensagem, Oficina } from '../../database/schema';
 import { dataLocal, formatarHorario, FUSO } from '../../comum/tempo';
+import { rodarComFerramentas } from '../../ia/rodar-com-ferramentas';
 import type { Assistente, ContextoAtendimento, RespostaAssistente } from './assistente';
 
 const MAX_ITERACOES = 6;
@@ -48,24 +48,11 @@ export class ClaudeAssistente implements Assistente {
   ) {}
 
   async responder(ctx: ContextoAtendimento): Promise<RespostaAssistente> {
-    const ferramentas = ctx.ferramentas.map((f) =>
-      betaZodTool({
-        name: f.nome,
-        description: f.descricao,
-        inputSchema: f.esquema,
-        run: (entrada) => f.executar(entrada),
-      }),
-    );
-
-    const runner = this.cliente.beta.messages.toolRunner({
-      model: this.modelo,
-      max_tokens: 16000,
-      max_iterations: MAX_ITERACOES,
+    const r = await rodarComFerramentas(this.cliente, {
+      modelo: this.modelo,
+      maxIteracoes: MAX_ITERACOES,
       // Atendimento de chat: pouca deliberação, resposta rápida.
-      output_config: { effort: 'low' },
-      // Se o modelo recusar por política, a API tenta outro modelo na mesma chamada.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      esforco: 'low',
       system: [
         { type: 'text', text: instrucoes(ctx.oficina), cache_control: { type: 'ephemeral' } },
         {
@@ -73,42 +60,16 @@ export class ClaudeAssistente implements Assistente {
           text: `Agora: ${formatarHorario(ctx.agora)} (${dataLocal(ctx.agora)}, fuso ${FUSO}). Contato: ${ctx.conversa.nomeContato ?? 'sem nome'}.`,
         },
       ],
-      tools: ferramentas,
-      messages: paraMensagensApi(ctx.historico),
+      ferramentas: ctx.ferramentas,
+      mensagens: paraMensagensApi(ctx.historico),
     });
 
-    const usadas: string[] = [];
-    let final: Anthropic.Beta.BetaMessage | undefined;
-    for await (const mensagem of runner) {
-      final = mensagem;
-      for (const bloco of mensagem.content) {
-        if (bloco.type === 'tool_use') usadas.push(bloco.name);
-      }
-    }
-    if (!final) throw new Error('O modelo não devolveu resposta');
-
     this.logger.log(
-      {
-        conversaId: ctx.conversa.id,
-        modelo: final.model,
-        stop: final.stop_reason,
-        ferramentas: usadas,
-        tokens: { entrada: final.usage.input_tokens, saida: final.usage.output_tokens },
-      },
+      { conversaId: ctx.conversa.id, modelo: r.modelo, stop: r.stop, ferramentas: r.ferramentasUsadas, tokens: r.tokens },
       'Resposta gerada',
     );
 
-    if (final.stop_reason === 'refusal') {
-      return { texto: '', ferramentasUsadas: usadas, recusou: true };
-    }
-
-    const texto = final.content
-      .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
-      .map((b) => b.text)
-      .join('\n')
-      .trim();
-    if (!texto) throw new Error(`Resposta sem texto (stop_reason: ${final.stop_reason})`);
-
-    return { texto, ferramentasUsadas: usadas };
+    if (r.recusou) return { texto: '', ferramentasUsadas: r.ferramentasUsadas, recusou: true };
+    return { texto: r.texto, ferramentasUsadas: r.ferramentasUsadas };
   }
 }

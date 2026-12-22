@@ -24,12 +24,19 @@ export class ConversasService {
     nome?: string;
     texto: string;
   }): Promise<{ conversa: Conversa; mensagem: Mensagem }> {
+    const conversa = await this.abrir(entrada.oficinaId, entrada.telefone, entrada.nome);
+    const mensagem = await this.adicionar(conversa, 'cliente', entrada.texto);
+    return { conversa, mensagem };
+  }
+
+  /** Conversa com o telefone, criada se ainda não existir (a oficina também inicia conversas). */
+  async abrir(oficinaId: string, telefone: string, nome?: string): Promise<Conversa> {
     const [conversa] = await this.db
       .insert(conversas)
       .values({
-        oficinaId: entrada.oficinaId,
-        telefone: entrada.telefone,
-        nomeContato: entrada.nome ?? null,
+        oficinaId,
+        telefone,
+        nomeContato: nome ?? null,
       })
       .onConflictDoUpdate({
         target: [conversas.oficinaId, conversas.telefone],
@@ -40,9 +47,7 @@ export class ConversasService {
       })
       .returning();
     if (!conversa) throw new Error('Falha ao registrar conversa');
-
-    const mensagem = await this.adicionar(conversa, 'cliente', entrada.texto);
-    return { conversa, mensagem };
+    return conversa;
   }
 
   async adicionar(conversa: Conversa, autor: AutorMensagem, texto: string): Promise<Mensagem> {

@@ -6,7 +6,7 @@ Assistente de WhatsApp para oficinas mecânicas. O cliente pergunta se o carro f
 
 ![Demonstração: o cliente conversa pelo simulador de WhatsApp e o painel da oficina atualiza ao vivo](docs/demo.gif)
 
-A tela da demo mostra os dois lados ao mesmo tempo. À esquerda, o celular do cliente (escolha um dos clientes fictícios ou "Cliente novo"). No meio, o painel do atendente. À direita, as ordens de serviço e os agendamentos que o assistente consulta e cria.
+A tela da demo mostra os dois lados ao mesmo tempo. À esquerda, o celular do cliente (escolha um dos clientes fictícios ou "Cliente novo"). No meio, o painel do atendente. À direita, as ordens de serviço e os agendamentos que o assistente consulta e cria. O botão "Perguntar à IA" abre o assistente interno da equipe.
 
 ## Por que fiz
 
@@ -18,6 +18,7 @@ Desenvolvo e mantenho um SaaS de gestão para oficinas mecânicas, em produção
 - **Fila entre o webhook e a IA.** O webhook grava a mensagem, enfileira e responde `202` sem esperar a IA. Um worker gera a resposta. Em produção a fila é BullMQ sobre Redis, com retry e backoff exponencial. Se o cliente manda três mensagens seguidas, o assistente responde uma vez só, já vendo as três.
 - **Atendente no meio.** O painel mostra as conversas em tempo real (Server-Sent Events). O atendente pode assumir uma conversa e devolvê-la ao assistente depois. Se ele responde direto, o assistente sai da conversa sozinho.
 - **Falha sem silêncio.** Se a API da IA cai ou o modelo recusa a pergunta, o cliente recebe um aviso e a conversa vai para um humano, com o motivo registrado.
+- **Assistente interno para a equipe.** O mecânico pergunta "tem pastilha do Onix?" ou descreve o problema ("OS 1043: pastilha gasta e disco empenado") e o assistente consulta o estoque e as ordens de serviço e monta um rascunho de orçamento. O modelo só escolhe os itens (id e quantidade); preço e total saem do banco. A pessoa ajusta as quantidades e decide se envia. Ao enviar, a OS passa para "aguardando aprovação" e o cliente recebe o orçamento no WhatsApp; quando ele responde "aprovo", a conversa vai para um atendente.
 - **Multi-tenant.** Toda consulta filtra pela oficina. Há teste garantindo que uma oficina não lê conversa de outra.
 - **Roda sem chave de API.** Sem `ANTHROPIC_API_KEY`, entra um assistente simulado, que entende algumas intenções por palavra-chave e faz o agendamento por menus numerados. Ele chama os mesmos serviços de agenda e clientes que as ferramentas da IA, então a demo e os testes passam pelas mesmas regras de negócio.
 
@@ -113,6 +114,10 @@ A CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda quatro jobs: li
 | `GET` | `/api/oficinas/:oficina` | Dados da oficina e assistente em uso |
 | `GET` | `/api/oficinas/:oficina/servicos` | Catálogo de serviços |
 | `GET` | `/api/oficinas/:oficina/agendamentos` | Próximos agendamentos |
+| `GET` | `/api/oficinas/:oficina/pecas?busca=` | Estoque, com busca por peça, marca, carro ou código |
+| `POST` | `/api/oficinas/:oficina/copiloto` | Pergunta ao assistente interno (`mensagens`); devolve texto e rascunho de orçamento |
+| `POST` | `/api/oficinas/:oficina/orcamentos/rascunho` | Recalcula um rascunho (`itens`, `ordemId?`) |
+| `POST` | `/api/oficinas/:oficina/orcamentos` | Envia o orçamento ao cliente e atualiza a OS |
 | `GET` | `/api/oficinas/:oficina/eventos` | Eventos em tempo real (SSE) |
 | `GET` | `/api/saude` | Health check: banco, fila e assistente em uso |
 
@@ -126,6 +131,9 @@ apps/
       conversas/      conversas, mensagens, painel do atendente e eventos SSE
       whatsapp/       webhook de entrada e normalização de telefone
       agenda/         catálogo de serviços, grade de horários e agendamentos
+      copiloto/       assistente interno da equipe (Claude e simulado) e as ferramentas dele
+      estoque/        peças e busca sem diferenciar acento
+      orcamentos/     rascunho, cálculo com preço do banco e envio ao cliente
       ordens/         ordens de serviço
       clientes/       clientes por telefone
       oficinas/       oficina (tenant) e o pipe que resolve :oficina
@@ -133,13 +141,14 @@ apps/
       fila/           fila em memória e BullMQ
       database/       schema Drizzle, conexão (Postgres ou PGlite) e dados de demo
       config/         variáveis de ambiente validadas com Zod
-      comum/          fuso horário e dinheiro
+      ia/             loop de ferramentas do SDK e o cliente da API, usados pelos dois assistentes
+      comum/          fuso horário, dinheiro, relógio e busca de texto
     drizzle/          migrações SQL
     test/             testes e2e da API
   web/
     src/
       api/            cliente HTTP, tipos, chaves de cache e eventos SSE
-      features/       simulador de WhatsApp, painel do atendente, resumo da oficina
+      features/       simulador de WhatsApp, painel do atendente, resumo da oficina e assistente interno
       layout/         cabeçalho, passos da demo e rodapé
       compartilhado/  componentes e formatação usados por mais de uma tela
     e2e/              teste Playwright
@@ -151,6 +160,7 @@ apps/
 - Login no painel. Ele está aberto porque é demonstração.
 - Com mais de uma instância da API, os eventos em tempo real precisam passar por Redis Pub/Sub. Hoje ficam na memória do processo.
 - Rate limit no webhook.
+- Baixa do estoque quando o cliente aprova o orçamento. Hoje o estoque só é consultado; a aprovação passa por um atendente.
 
 ## Autor
 

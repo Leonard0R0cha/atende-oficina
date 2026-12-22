@@ -5,6 +5,7 @@ import {
   clientes,
   oficinas,
   ordensServico,
+  pecas,
   servicos,
   veiculos,
 } from './schema';
@@ -41,7 +42,7 @@ export async function semearDemo(db: Db, agora = new Date()): Promise<void> {
       { oficinaId: oficina.id, nome: 'Alinhamento e balanceamento', descricao: 'Alinhamento computadorizado e balanceamento das 4 rodas.', precoCentavos: 15000, duracaoMin: 60 },
       { oficinaId: oficina.id, nome: 'Revisão completa', descricao: 'Checklist de 40 itens, troca de óleo e filtros. Peças extras à parte.', precoCentavos: 48000, duracaoMin: 180 },
       { oficinaId: oficina.id, nome: 'Diagnóstico eletrônico', descricao: 'Leitura de falhas com scanner e laudo.', precoCentavos: 12000, duracaoMin: 45 },
-      { oficinaId: oficina.id, nome: 'Troca de pastilhas de freio', descricao: 'Mão de obra e pastilhas dianteiras de linha.', precoCentavos: 26000, duracaoMin: 90 },
+      { oficinaId: oficina.id, nome: 'Troca de pastilhas de freio', descricao: 'Mão de obra para trocar as pastilhas dianteiras. Peças à parte.', precoCentavos: 26000, duracaoMin: 90 },
       { oficinaId: oficina.id, nome: 'Higienização do ar-condicionado', descricao: 'Limpeza do sistema e troca do filtro de cabine.', precoCentavos: 14000, duracaoMin: 60 },
     ]);
 
@@ -63,6 +64,26 @@ export async function semearDemo(db: Db, agora = new Date()): Promise<void> {
         .returning();
       veiculoIds.push(veiculo!.id);
     }
+
+    // Estoque. A bomba do HB20 e a pastilha do Gol estão zeradas de propósito.
+    const peca = (codigo: string, descricao: string, marca: string, aplicacao: string, quantidade: number, reais: number, localizacao: string) =>
+      ({ oficinaId: oficina.id, codigo, descricao, marca, aplicacao, quantidade, precoCentavos: Math.round(reais * 100), localizacao });
+    await tx.insert(pecas).values([
+      peca('PST-ONX20', 'Pastilha de freio dianteira (jogo)', 'Cobreq', 'Chevrolet Onix 1.0 Turbo 2020+, Tracker 1.0 Turbo', 4, 189, 'Prateleira B2'),
+      peca('PST-HB19', 'Pastilha de freio dianteira (jogo)', 'Cobreq', 'Hyundai HB20 1.0 2019+', 2, 165, 'Prateleira B2'),
+      peca('PST-GOL16', 'Pastilha de freio dianteira (jogo)', 'Fras-le', 'VW Gol G5/G6 1.6, Voyage 1.6', 0, 149, 'Prateleira B2'),
+      peca('DSC-ONX20', 'Disco de freio dianteiro (par)', 'Fremax', 'Chevrolet Onix 1.0 Turbo 2020+', 1, 420, 'Prateleira B3'),
+      peca('FOL-ONX20', 'Filtro de óleo', 'Tecfil', 'Chevrolet Onix 1.0 Turbo 2020+', 6, 39, 'Prateleira A1'),
+      peca('FOL-GOL16', 'Filtro de óleo', 'Mann', 'VW Gol 1.6, Voyage 1.6', 5, 35, 'Prateleira A1'),
+      peca('FOL-HB19', 'Filtro de óleo', 'Tecfil', 'Hyundai HB20 1.0 2019+', 3, 37, 'Prateleira A1'),
+      peca('OLE-5W30', 'Óleo sintético 5W30 (1 L)', 'Mobil', 'Motores flex que pedem 5W30', 24, 48, 'Prateleira A2'),
+      peca('FAR-ONX20', 'Filtro de ar do motor', 'Tecfil', 'Chevrolet Onix 1.0 Turbo 2020+', 2, 52, 'Prateleira A3'),
+      peca('FCB-ONX20', 'Filtro de cabine (ar-condicionado)', 'Tecfil', 'Chevrolet Onix 2020+', 3, 45, 'Prateleira A3'),
+      peca('VEL-ONX20', 'Vela de ignição (jogo com 3)', 'NGK', 'Chevrolet Onix 1.0 Turbo 2020+', 2, 210, 'Prateleira A4'),
+      peca('AMT-ONX20', 'Amortecedor dianteiro', 'Nakata', 'Chevrolet Onix 2020+', 2, 390, 'Prateleira C3'),
+      peca('BMB-HB19', 'Bomba de combustível', 'Bosch', 'Hyundai HB20 1.0 2019+', 0, 680, 'Prateleira C1'),
+      peca('EMB-GOL16', 'Kit de embreagem', 'Sachs', 'VW Gol 1.6, Voyage 1.6', 1, 890, 'Prateleira C2'),
+    ]);
 
     const [gol, onix, hb20] = veiculoIds as [string, string, string];
     await tx.insert(ordensServico).values([

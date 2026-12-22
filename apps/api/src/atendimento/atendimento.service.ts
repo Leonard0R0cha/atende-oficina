@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { AgendaService } from '../agenda/agenda.service';
+import { RELOGIO, type Relogio } from '../comum/relogio';
 import { ConversasService } from '../conversas/conversas.service';
 import { EventosService } from '../conversas/eventos.service';
 import { FILA, type FilaAtendimento, type TarefaAtendimento } from '../fila/fila';
@@ -7,9 +8,6 @@ import { OficinasService } from '../oficinas/oficinas.service';
 import { OrdensService } from '../ordens/ordens.service';
 import { ASSISTENTE, type Assistente } from './assistente/assistente';
 import { criarFerramentas } from './assistente/ferramentas';
-
-export const RELOGIO = Symbol('RELOGIO');
-export type Relogio = () => Date;
 
 const MENSAGEM_FALHA =
   'Desculpe, tive um problema para responder agora. Já avisei a equipe e um atendente vai continuar por aqui.';

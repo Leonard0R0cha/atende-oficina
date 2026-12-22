@@ -1,4 +1,15 @@
-import type { Agendamento, Conversa, Mensagem, Oficina, Ordem } from './tipos';
+import type {
+  Agendamento,
+  Conversa,
+  ItemPedido,
+  Mensagem,
+  MensagemCopiloto,
+  Oficina,
+  OrcamentoEnviado,
+  Ordem,
+  Rascunho,
+  RespostaCopiloto,
+} from './tipos';
 
 export const SLUG = 'demo';
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api`;
@@ -43,5 +54,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ telefone, texto, nome }),
     }),
+  /** Assistente interno: a conversa fica no navegador e vai inteira a cada pergunta. */
+  copiloto: (mensagens: MensagemCopiloto[]) =>
+    chamar<RespostaCopiloto>(`${oficina}/copiloto`, { method: 'POST', body: JSON.stringify({ mensagens }) }),
+  recalcularOrcamento: (pedido: { ordemId?: string; itens: ItemPedido[] }) =>
+    chamar<Rascunho>(`${oficina}/orcamentos/rascunho`, { method: 'POST', body: JSON.stringify(pedido) }),
+  enviarOrcamento: (pedido: { ordemId: string; itens: ItemPedido[]; observacao?: string }) =>
+    chamar<OrcamentoEnviado>(`${oficina}/orcamentos`, { method: 'POST', body: JSON.stringify(pedido) }),
   urlEventos: () => `${BASE}${oficina}/eventos`,
 };

@@ -4,18 +4,10 @@ import { formatarReais } from '../../comum/dinheiro';
 import { formatarHorario } from '../../comum/tempo';
 import type { ConversasService } from '../../conversas/conversas.service';
 import type { Conversa, Oficina, StatusOrdem } from '../../database/schema';
+import { ferramenta, type Ferramenta } from '../../ia/ferramenta';
 import type { OrdensService } from '../../ordens/ordens.service';
 
-/**
- * Ferramenta que o assistente pode usar. Fica independente do SDK da
- * Anthropic para que o assistente simulado e os testes usem as mesmas regras.
- */
-export interface Ferramenta<E extends z.ZodType = z.ZodType> {
-  nome: string;
-  descricao: string;
-  esquema: E;
-  executar(entrada: z.infer<E>): Promise<string>;
-}
+export type { Ferramenta };
 
 export interface DependenciasFerramentas {
   ordens: OrdensService;
@@ -30,10 +22,6 @@ const ROTULO_STATUS: Record<StatusOrdem, string> = {
   pronto: 'pronto para retirada',
   entregue: 'entregue',
 };
-
-function ferramenta<E extends z.ZodType>(f: Ferramenta<E>): Ferramenta {
-  return f as unknown as Ferramenta;
-}
 
 /**
  * Monta as ferramentas para uma conversa. O telefone vem da conversa,

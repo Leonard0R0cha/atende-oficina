@@ -34,3 +34,22 @@ test('cliente pergunta preço, agenda pelo WhatsApp e o atendente assume', async
   await painel.getByRole('button', { name: 'Enviar' }).click();
   await expect(celular).toContainText('Oi João, aqui é o Pedro. Te esperamos!');
 });
+
+test('mecânico pede orçamento ao assistente interno e o cliente recebe no WhatsApp', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Perguntar à IA' }).click();
+  const assistente = page.getByRole('dialog', { name: 'Assistente da oficina' });
+
+  await assistente.getByRole('button', { name: 'Orçamento da OS 1043: pastilha dianteira gasta e disco empenado' }).click();
+  const cartao = assistente.getByRole('region', { name: 'Rascunho de orçamento' });
+  await expect(cartao).toContainText('OS #1043');
+  await expect(cartao.getByTestId('total-orcamento')).toContainText('869,00');
+
+  await cartao.getByRole('button', { name: 'Enviar ao cliente pelo WhatsApp' }).click();
+  await expect(assistente).toContainText('enviado para Maria Souza no WhatsApp');
+  await page.getByRole('button', { name: 'Fechar' }).click();
+
+  // O painel abre a conversa da Maria com o orçamento, e a OS muda de status
+  await expect(page.getByTestId('mensagens-painel')).toContainText('Segue o orçamento da OS #1043');
+  await expect(page.getByText('Aguardando aprovação').first()).toBeVisible();
+});
