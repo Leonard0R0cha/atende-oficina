@@ -2,8 +2,6 @@
 
 Assistente de WhatsApp para oficinas mecânicas. O cliente pergunta se o carro ficou pronto, quanto custa um serviço ou pede um horário, e o assistente responde consultando as ordens de serviço e a agenda da oficina. Quando o assunto foge do script (reclamação, aprovação de orçamento, desconto) ou o próprio cliente pede, a conversa passa para um atendente, que responde pelo painel.
 
-**Demo:** [PREENCHER: link da demo publicada]
-
 ![Demonstração: o cliente conversa pelo simulador de WhatsApp e o painel da oficina atualiza ao vivo](docs/demo.gif)
 
 A tela da demo mostra os dois lados ao mesmo tempo. À esquerda, o celular do cliente (escolha um dos clientes fictícios ou "Cliente novo"). No meio, o painel do atendente. À direita, as ordens de serviço e os agendamentos que o assistente consulta e cria. O botão "Perguntar à IA" abre o assistente interno da equipe.
